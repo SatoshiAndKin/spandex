@@ -4,12 +4,12 @@ on:
   workflow_dispatch:
   push:
     branches:
-      - main
+      - '**'
 
 jobs:
   linux:
     permissions:
       contents: read
-    uses: SatoshiAndKin/spandex/.github/workflows/qa-reviewed-linux.yml@196cd47498cc5f9fd9a7bf9a0e104aae4bf23f9e
+    uses: ./.github/workflows/qa-reviewed-linux.yml
     secrets:
-      ZEROX_API_KEY: ${{ secrets.ZEROX_API_KEY }}
+      ZEROX_API_KEY: ${{ (github.event_name != 'push' || github.ref == 'refs/heads/main') && secrets.ZEROX_API_KEY || '' }}
