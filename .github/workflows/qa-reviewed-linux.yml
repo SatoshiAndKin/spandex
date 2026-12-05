@@ -14,12 +14,16 @@ jobs:
     if: github.repository == 'SatoshiAndKin/spandex'
     name: Audit, Lint & Format
     runs-on:
-      group: ski-ci-public-linux
-      labels: ski-kvm-public-pr
+      group: ski-ci-public-tests
+      labels: ski-kvm-public-tests
 
     steps:
       - name: Clone repository
         uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Verify the event revision
+        run: test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
       - name: Setup
         uses: ./.github/actions/setup
       - name: Audit dependencies
@@ -32,11 +36,15 @@ jobs:
     name: Build & Test
     needs: lint
     runs-on:
-      group: ski-ci-public-linux
-      labels: ski-kvm-public-pr
+      group: ski-ci-public-tests
+      labels: ski-kvm-public-tests
     steps:
       - name: Clone repository
         uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Verify the event revision
+        run: test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
       - name: Setup
         uses: ./.github/actions/setup
       - name: Setup foundry
@@ -59,11 +67,15 @@ jobs:
     name: Cold Curve worker (2 CPUs, 512 MiB)
     needs: lint
     runs-on:
-      group: ski-ci-public-linux
-      labels: ski-kvm-public-pr
+      group: ski-ci-public-tests
+      labels: ski-kvm-public-tests
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Verify the event revision
+        run: test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
       - uses: ./.github/actions/setup
       - name: Build SDK
         run: bun ./scripts/build-packages.ts core

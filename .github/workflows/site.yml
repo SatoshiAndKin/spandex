@@ -1,5 +1,7 @@
 name: Site building
 on:
+  push:
+    branches: ['**']
   pull_request:
 
 concurrency:
@@ -10,4 +12,4 @@ jobs:
   build:
     permissions:
       contents: read
-    uses: SatoshiAndKin/spandex/.github/workflows/site-reviewed-linux.yml@196cd47498cc5f9fd9a7bf9a0e104aae4bf23f9e
+    uses: ./.github/workflows/site-reviewed-linux.yml
