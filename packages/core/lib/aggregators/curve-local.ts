@@ -27,6 +27,8 @@ export type CurveConfig = ProviderConfig & {
    * Defaults to: Ethereum, Base, Arbitrum, Optimism, Polygon, BNB, Avalanche
    */
   supportedChains?: number[];
+  /** Keep the Node worker and its pool catalogs until explicitly closed. */
+  keepWarm?: boolean;
 };
 
 type CurveSdkInstance = ReturnType<typeof createCurve>;
@@ -93,6 +95,11 @@ export class LocalCurveAggregator extends Aggregator<CurveConfig> {
     });
     this.instances.set(key, pending);
     return pending;
+  }
+
+  /** Load the chain catalog without requesting a swap quote. */
+  async warm(chainId: number): Promise<void> {
+    await this.getCurveInstance(chainId);
   }
 
   private async initialize(chainId: number, rpcUrl: string): Promise<CurveSdkInstance> {

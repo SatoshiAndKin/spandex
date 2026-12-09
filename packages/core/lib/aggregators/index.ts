@@ -14,6 +14,7 @@ import {
 } from "../types.js";
 import { isNativeToken } from "../util/helpers.js";
 import { log } from "../util/logger.js";
+import { RateLimitError } from "./rate-limit.js";
 
 const MIN_RETRIES = 0;
 const MAX_RETRIES = 10;
@@ -41,6 +42,9 @@ function resolveTimingControls(options?: AggregationOptions) {
  * Base class for all swap aggregators, providing retry, timeout, and latency tracking helpers.
  */
 export abstract class Aggregator<C extends ProviderConfig = ProviderConfig> {
+  private rateLimit?: RateLimitError;
+  private probingRateLimit = false;
+
   constructor(protected readonly config: C) {}
 
   /**
@@ -156,12 +160,26 @@ export abstract class Aggregator<C extends ProviderConfig = ProviderConfig> {
     const { delayMs, numRetries, deadlineMs } = resolveTimingControls(effectiveOptions);
 
     const controller = new AbortController();
-    const quoteCall = async () => {
+    const quoteCall = async (): Promise<Quote> => {
       let numAttempts = 0;
       let error: Quote | null = null;
 
       while (numAttempts <= numRetries) {
         if (controller.signal.aborted) break;
+        const previousRateLimit = this.rateLimit;
+        const probing = previousRateLimit !== undefined;
+        if (
+          previousRateLimit &&
+          (Date.now() < previousRateLimit.retryAt || this.probingRateLimit)
+        ) {
+          return {
+            success: false,
+            provider: this.name(),
+            error: previousRateLimit,
+            providerAttributes: this.config.attributes,
+          };
+        }
+        if (probing) this.probingRateLimit = true;
         try {
           const start = performance.now();
           const quote = await this.tryFetchQuote(
@@ -169,10 +187,10 @@ export abstract class Aggregator<C extends ProviderConfig = ProviderConfig> {
             effectiveOptions || {},
             controller.signal,
           );
-          const stop = performance.now();
+          if (probing && this.rateLimit === previousRateLimit) this.rateLimit = undefined;
           return {
             ...quote,
-            latency: stop - start,
+            latency: performance.now() - start,
             providerAttributes: this.config.attributes,
           };
         } catch (e) {
@@ -187,15 +205,17 @@ export abstract class Aggregator<C extends ProviderConfig = ProviderConfig> {
             error: e as QuoteError,
             providerAttributes: this.config.attributes,
           };
-
-          // Early terminate to prevent a sleep when we plan to bail
-          numAttempts += 1;
-          if (numAttempts > numRetries || controller.signal.aborted) {
+          if (e instanceof RateLimitError) {
+            if (!this.rateLimit || e.retryAt >= this.rateLimit.retryAt) this.rateLimit = e;
             break;
           }
-          // Sleep for delay * 2 ** numAttempts-1 milliseconds before retrying
-          await new Promise((resolve) => setTimeout(resolve, delayMs * 2 ** (numAttempts - 1)));
+        } finally {
+          if (probing) this.probingRateLimit = false;
         }
+
+        numAttempts += 1;
+        if (probing || numAttempts > numRetries || controller.signal.aborted) break;
+        await new Promise((resolve) => setTimeout(resolve, delayMs * 2 ** (numAttempts - 1)));
       }
 
       log("info", "Quote failed after retries", {

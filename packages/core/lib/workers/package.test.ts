@@ -48,13 +48,15 @@ const swap = {
  swapperAccount: "0xEe7aE85f2Fe2239E27D9c1E23fFFe168D63b4055",
  mode: "exactIn", inputAmount: 1000000000n, slippageBps: 50,
 };
-const provider = sdk.curve({ rpcUrlLookup: () => "invalid-rpc-url" });
+const provider = sdk.curve({ rpcUrlLookup: () => "invalid-rpc-url", keepWarm: true });
+await assert.rejects(provider.warm(1), /Failed to initialize Curve SDK for chain 1/);
 const quote = await provider.fetchQuote(swap, { numRetries: 0, deadlineMs: 10000 });
 assert.equal(quote.success, false);
 assert.equal(quote.error.name, "QuoteError");
 assert.equal(quote.error.message, "Failed to initialize Curve SDK for chain 1");
 assert.equal(quote.error.details.cause.code, "UNSUPPORTED_OPERATION");
 assert.ok(quote.error.details.cause instanceof Error);
+await provider.close();
 const deadlineProvider = sdk.curve({ rpcUrlLookup: () => "invalid-rpc-url", timeoutMs: 10 });
 const deadline = await deadlineProvider.fetchQuote(swap, { numRetries: 10 });
 assert.equal(deadline.success, false);

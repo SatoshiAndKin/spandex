@@ -17,6 +17,7 @@ import {
 import { isNativeToken } from "../util/helpers.js";
 import { computeUsdPriceFromValue } from "../util/pricing.js";
 import { Aggregator } from "./index.js";
+import { RateLimitError } from "./rate-limit.js";
 
 const DEFAULT_BASE_URL = "https://api.paraswap.io";
 const LATEST_VERSION = "6.2";
@@ -31,6 +32,8 @@ export type VeloraConfig = ProviderConfig & {
    * Defaults to `https://api.paraswap.io`.
    */
   baseUrl?: string;
+  /** Optional Velora Pro API credential. */
+  apiKey?: string;
   /**
    * Optional partner slug used by Velora for attribution.
    * This maps to the `partner` query param on Velora's `/swap` endpoint.
@@ -174,9 +177,11 @@ export class VeloraAggregator extends Aggregator<VeloraConfig> {
       signal,
       headers: {
         accept: "application/json",
+        ...(this.config.apiKey ? { "X-API-KEY": this.config.apiKey } : {}),
       },
     });
 
+    if (response.status === 429) throw RateLimitError.fromResponse("Velora", response);
     const body = (await response.json()) as VeloraQuoteResponse;
     if (!response.ok) {
       throw new QuoteError(`Velora swap request failed with status ${response.status}`, body);

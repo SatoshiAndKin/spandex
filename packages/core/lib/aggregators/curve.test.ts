@@ -79,6 +79,27 @@ describe("curve", () => {
     expect(mockCurveInstance.init).toHaveBeenCalledTimes(2);
   });
 
+  it("keeps independent catalog warming after a quote deadline", async () => {
+    const aggregator = curve({ rpcUrlLookup: () => "https://test.rpc" });
+    let finish!: () => void;
+    mockCurveInstance.init.mockImplementationOnce(
+      () =>
+        new Promise<void>((resolve) => {
+          finish = resolve;
+        }),
+    );
+    const warming = aggregator.warm(8453);
+    const timedOut = await aggregator.fetchQuote(defaultSwapParams, {
+      deadlineMs: 10,
+      numRetries: 0,
+    });
+    expect(timedOut.success).toBe(false);
+    finish();
+    await warming;
+    expect((await aggregator.fetchQuote(defaultSwapParams)).success).toBe(true);
+    expect(mockCurveInstance.init).toHaveBeenCalledTimes(1);
+  });
+
   it("does not reuse SDK state across different configured RPC endpoints", async () => {
     await curve({ rpcUrlLookup: () => "https://first.rpc" }).fetchQuote(defaultSwapParams);
     await curve({ rpcUrlLookup: () => "https://second.rpc" }).fetchQuote(defaultSwapParams);

@@ -33,6 +33,11 @@ export const config = createConfig({
 });
 ```
 
+For server applications, set the optional `apiKey` to a Velora Pro credential.
+The SDK sends it in the `X-API-KEY` header. Keep the credential on the server.
+After a rate limit response, the SDK waits for `Retry-After`, or 30 seconds
+when the header is absent or invalid, before allowing one probe.
+
 When using global aggregation options:
 - `integratorSwapFeeBps` maps to Velora's `partnerFeeBps`
 - `integratorSurplusBps` enables Velora's `takeSurplus`
