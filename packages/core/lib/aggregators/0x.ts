@@ -121,11 +121,22 @@ export class ZeroXAggregator extends Aggregator<ZeroXConfig> {
       },
     );
 
-    const body = await response.json();
     if (!response.ok) {
-      throw new QuoteError(`0x API request failed with status ${response.status}`, body);
+      const body = (await response.json().catch(() => null)) as {
+        request_id?: unknown;
+        requestId?: unknown;
+      } | null;
+      const requestId = body?.request_id ?? body?.requestId ?? response.headers.get("x-request-id");
+      const upstreamRequestId =
+        typeof requestId === "string" && /^[a-f0-9-]{16,64}$/i.test(requestId)
+          ? requestId
+          : undefined;
+      throw new QuoteError(`0x API request failed with status ${response.status}`, {
+        status: response.status,
+        upstreamRequestId,
+      });
     }
-    return body as ZeroXQuoteResponse;
+    return (await response.json()) as ZeroXQuoteResponse;
   }
 }
 

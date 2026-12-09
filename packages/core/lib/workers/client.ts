@@ -16,7 +16,7 @@ export class WorkerClient<Request, Result> {
 
   constructor(
     private readonly spawn: () => Worker,
-    private readonly idleMs = 60_000,
+    private readonly idleMs: number | null = 60_000,
     private readonly deadlineMs = 120_000,
   ) {}
 
@@ -90,8 +90,10 @@ export class WorkerClient<Request, Result> {
     if (this.pending.size === 0 && this.worker) {
       const worker = this.worker;
       worker.unref();
-      this.idleTimer = setTimeout(() => this.retire(worker), this.idleMs);
-      this.idleTimer.unref();
+      if (this.idleMs !== null) {
+        this.idleTimer = setTimeout(() => this.retire(worker), this.idleMs);
+        this.idleTimer.unref();
+      }
     }
   }
 

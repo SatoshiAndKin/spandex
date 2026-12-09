@@ -15,6 +15,7 @@ import {
 import { isNativeToken } from "../util/helpers.js";
 import { computeUsdPriceFromValue } from "../util/pricing.js";
 import { Aggregator } from "./index.js";
+import { RateLimitError } from "./rate-limit.js";
 
 const DEFAULT_BASE_URL = "https://li.quest/v1";
 
@@ -139,6 +140,7 @@ export class LifiAggregator extends Aggregator<LifiConfig> {
     const params = new URLSearchParams(buildQueryParams(request, options));
     const url = `${DEFAULT_BASE_URL}/quote?${params.toString()}`;
     const response = await fetch(url, { headers: this.headers(), signal });
+    if (response.status === 429) throw RateLimitError.fromResponse("LI.FI", response);
     const body = (await response.json()) as LifiQuoteResponse;
     if (!response.ok) {
       throw new QuoteError(`LI.FI API request failed with status ${response.status}`, body);

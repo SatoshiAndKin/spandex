@@ -28,7 +28,7 @@ afterAll(async () => {
   await rm(directory, { recursive: true, force: true });
 });
 
-function client<Request, Result>(name: string, idleMs = 60_000, deadlineMs = 2_000) {
+function client<Request, Result>(name: string, idleMs: number | null = 60_000, deadlineMs = 2_000) {
   const workers: Worker[] = [];
   const instance = new WorkerClient<Request, Result>(
     () => {
@@ -128,6 +128,18 @@ describe("shared provider workers", () => {
     controller.abort(new Error("Quote deadline"));
     await expect(cancelled).rejects.toThrow("Quote deadline");
     expect(await other).toEqual({ input: 2n, output: 4n });
+    expect(await instance.request({ amount: 3n })).toEqual({ input: 3n, output: 6n });
+    expect(workers.length).toBe(1);
+  });
+
+  it("uses a resident worker with an independently owned warm-up", async () => {
+    const { instance, workers } = client("echo", null);
+    const warm = instance.request({ amount: 10n, delay: 25 });
+    const stopped = new AbortController();
+    const quote = instance.request({ amount: 1n, delay: 50 }, stopped.signal);
+    stopped.abort(new Error("Quote deadline"));
+    await expect(quote).rejects.toThrow("Quote deadline");
+    expect(await warm).toEqual({ input: 10n, output: 20n });
     expect(await instance.request({ amount: 3n })).toEqual({ input: 3n, output: 6n });
     expect(workers.length).toBe(1);
   });

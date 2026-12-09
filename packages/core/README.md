@@ -60,6 +60,11 @@ reject every pending request. The next request restarts it. Idle workers do not
 keep Node alive and are terminated after 60 seconds (discarding their Curve cache).
 A deadline cancels only its caller while other requests remain active.
 
+Node servers can create Curve with `keepWarm: true`, call `warm(chainId)` once
+at startup, and call `close()` at shutdown. Warm-up loads the pool catalog
+with a separate 30-second budget and shares that initialization with quotes.
+The resident worker does not poll or keep the Node process alive while idle.
+
 Errors retain diagnostics across the worker boundary. Applications should redact
 credentials when logging or returning those diagnostics to users.
 
