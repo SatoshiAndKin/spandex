@@ -3,8 +3,7 @@ on:
   workflow_call:
   workflow_dispatch:
   push:
-    branches:
-      - '**'
+    branches: ["**", "!main"]
 
 jobs:
   linux:
