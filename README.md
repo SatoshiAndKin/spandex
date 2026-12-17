@@ -52,3 +52,11 @@ Expand tokens, pools, and chains beyond any single aggregator. Fetch multiple qu
 </p>
 <br/>
 <br/>
+
+### Fork updates
+
+The fork checks `withfabricxyz/spandex` main every Monday at 17:15 UTC and opens
+a draft with the upstream commits. Review the diff, resolve conflicts, and use a
+merge commit after QA passes. Run **Weekly upstream Spandex sync** with **dry-run**
+left on to check without opening a PR. Compare DEX Routers checks the fork's main
+branch daily and opens its own draft for the exact merged commit.
