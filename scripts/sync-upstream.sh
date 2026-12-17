@@ -29,14 +29,15 @@ case "$1" in
 
     branch="$branch_prefix$UPSTREAM_SHA"
     existing=$(gh pr list --repo "$repo" --base main --head "$branch" --state all \
-      --json url --jq '.[0].url // empty')
+      --json isCrossRepository,url \
+      --jq '[.[] | select(.isCrossRepository | not)] | .[0].url // empty')
     if [[ -n "$existing" ]]; then
       printf 'This upstream revision already has a review PR. %s\n' "$existing"
       exit 0
     fi
     pending=$(gh pr list --repo "$repo" --base main --state open --limit 100 \
-      --json headRefName,headRepositoryOwner,url \
-      --jq '[.[] | select(.headRepositoryOwner.login == "SatoshiAndKin" and (.headRefName | startswith("upstream-sync/")))] | .[0].url // empty')
+      --json headRefName,isCrossRepository,url \
+      --jq '[.[] | select((.isCrossRepository | not) and (.headRefName | startswith("upstream-sync/")))] | .[0].url // empty')
     if [[ -n "$pending" ]]; then
       printf 'An upstream review PR is already open. %s\n' "$pending"
       exit 0
