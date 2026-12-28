@@ -1,6 +1,8 @@
+import { afterEach } from "bun:test";
 import { nordstern } from "@spandex/core";
 import { QueryClientProvider } from "@tanstack/react-query";
 import {
+  cleanup,
   type RenderHookOptions,
   type RenderOptions,
   render as tlRender,
@@ -12,6 +14,9 @@ import { base, mainnet } from "wagmi/chains";
 import { SpandexProvider } from "../lib/context/SpandexProvider.js";
 import type { SpandexProviderProps } from "../lib/types.js";
 import { queryClient } from "./constants.js";
+
+// Unmount before the next test replaces wagmi hooks or clears the query cache.
+afterEach(cleanup);
 
 const wagmiConfig = createConfig({
   chains: [mainnet, base],
