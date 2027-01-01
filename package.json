@@ -31,7 +31,13 @@
     "@changesets/cli": "^2.31.1"
   },
   "overrides": {
+    "@hono/node-server": "2.1.6",
+    "css-what": "8.1.0",
+    "katex": "0.18.2",
+    "parse5": "8.1.1",
     "seroval": "1.6.11",
-    "tar": "7.5.22"
+    "tar": "8.2.3",
+    "toml": "5.0.1",
+    "ws": "8.23.4"
   }
 }
