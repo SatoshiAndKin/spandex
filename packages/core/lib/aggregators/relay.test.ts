@@ -1,4 +1,5 @@
-import { describe, expect, it } from "bun:test";
+import { afterAll, beforeAll, describe, expect, it } from "bun:test";
+import { encodeFunctionData, erc20Abi } from "viem";
 import {
   defaultSwapParams,
   nativeInputSwap,
@@ -8,27 +9,73 @@ import {
   usdcBalanceSwap,
 } from "../../test/utils.js";
 import { getQuotes } from "../getQuotes.js";
-import { RelayAggregator, relay } from "./relay.js";
+import { relay } from "./relay.js";
 
 describe("Relay", () => {
+  const requestId = "0x1234";
+  const statusPath = `/intents/status?requestId=${requestId}`;
+  const depositData = encodeFunctionData({
+    abi: erc20Abi,
+    functionName: "transfer",
+    args: ["0x0000000000000000000000000000000000000001", 1n],
+  });
+  let server: Bun.Server<undefined>;
+
+  beforeAll(() => {
+    server = Bun.serve({
+      hostname: "127.0.0.1",
+      port: 0,
+      async fetch(request) {
+        if (request.method !== "POST" || new URL(request.url).pathname !== "/quote") {
+          return new Response(null, { status: 404 });
+        }
+        const { originChainId, destinationChainId, amount } = (await request.json()) as {
+          originChainId: number;
+          destinationChainId: number;
+          amount: string;
+        };
+        const crossChain = originChainId !== destinationChainId;
+        return Response.json({
+          steps: [
+            {
+              id: crossChain ? "deposit" : "swap",
+              items: [
+                {
+                  data: { to: defaultSwapParams.inputToken, data: depositData, value: "0" },
+                  check: crossChain ? { endpoint: statusPath, method: "GET" } : undefined,
+                },
+              ],
+            },
+          ],
+          details: { currencyIn: { amount }, currencyOut: { amount: "900000" } },
+          fees: { gas: { amount: "1000", currency: { address: defaultSwapParams.outputToken } } },
+        });
+      },
+    });
+  });
+
+  afterAll(() => server.stop(true));
+
+  function fixtureRelay() {
+    return relay({ url: server.url.origin });
+  }
+
   it("generates a quote", async () => {
-    const quoter = new RelayAggregator();
-    const quote = await quoter.fetchQuote(defaultSwapParams);
-    expect(quote).toBeDefined();
-    expect(quote.provider).toBe("relay");
-
-    if (quote.provider !== "relay") {
-      throw new Error("Unexpected provider");
+    const quote = await fixtureRelay().fetchQuote(defaultSwapParams);
+    if (!quote.success || quote.provider !== "relay") {
+      throw new Error("Failed to parse the Relay quote", {
+        cause: quote.success === false ? quote.error : undefined,
+      });
     }
 
-    if (quote.success) {
-      expect(quote.outputAmount).toBeGreaterThan(0n);
-      expect(quote.networkFee).toBeGreaterThan(0n);
-      expect(quote.txData).toBeDefined();
-      expect(quote.txData.to).toBeDefined();
-      expect(quote.txData.data).toBeDefined();
-    }
-  }, 30_000);
+    expect(quote.outputAmount).toBe(900_000n);
+    expect(quote.networkFee).toBe(1_000n);
+    expect(quote.txData).toEqual({
+      to: defaultSwapParams.inputToken,
+      data: depositData,
+      value: 0n,
+    });
+  });
 
   it("passes the api key header when configured", async () => {
     const originalFetch = globalThis.fetch;
@@ -93,7 +140,7 @@ describe("Relay", () => {
   }, 30_000);
 
   it("supports cross-chain quotes", async () => {
-    const quote = await relay().fetchQuote({
+    const quote = await fixtureRelay().fetchQuote({
       ...defaultSwapParams,
       outputChainId: 10,
     });
@@ -105,14 +152,13 @@ describe("Relay", () => {
     expect(quote.execution).toBe("async");
     expect(quote.inputChainId).toBe(8453);
     expect(quote.outputChainId).toBe(10);
-    expect(quote.check?.endpoint).toStartWith("https://api.relay.link/intents/status?requestId=0x");
+    expect(quote.check?.endpoint).toBe(new URL(statusPath, server.url).href);
     expect(quote.check?.method).toBe("GET");
     expect(quote.check?.type).toBe("endpoint");
   });
 
   it("partially simulates cross-chain quotes", async () => {
-    const config = testConfig([relay()]);
-    config.options = { deadlineMs: 12_000, numRetries: 2, initialRetryDelayMs: 250 };
+    const config = testConfig([fixtureRelay()]);
     const quote = (
       await getQuotes({
         config,
@@ -134,5 +180,9 @@ describe("Relay", () => {
     expect(quote.execution).toBe("async");
     expect(quote.simulation).toBeDefined();
     expect(quote.simulation?.success).toBe(true);
+    if (quote.simulation?.success) {
+      expect(quote.simulation.outputAmount).toBe(quote.outputAmount);
+      expect(quote.simulation.gasUsed).toBeGreaterThan(0n);
+    }
   }, 30_000);
 });
