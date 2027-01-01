@@ -7,7 +7,7 @@
   "dependencies": {
     "@hono/zod-validator": "^0.7.6",
     "@spandex/core": "workspace:*",
-    "hono": "^4.11.4",
+    "hono": "^4.13.28",
     "viem": "^2.40",
     "zod": "^4.3.6"
   },
