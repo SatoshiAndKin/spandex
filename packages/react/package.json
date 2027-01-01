@@ -58,7 +58,7 @@
     "@tanstack/react-query": "^5.90.17",
     "@types/bun": "latest",
     "@types/react": "^19.2.8",
-    "happy-dom": "^20.3.0",
+    "happy-dom": "^21.0.4",
     "react-dom": "^19.2.3",
     "viem": "^2.40",
     "wagmi": "^3.3.2"
