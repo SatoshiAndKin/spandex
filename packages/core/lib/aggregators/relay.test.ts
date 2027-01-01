@@ -111,9 +111,11 @@ describe("Relay", () => {
   });
 
   it("partially simulates cross-chain quotes", async () => {
+    const config = testConfig([relay()]);
+    config.options = { deadlineMs: 12_000, numRetries: 2, initialRetryDelayMs: 250 };
     const quote = (
       await getQuotes({
-        config: testConfig([relay()]),
+        config,
         swap: {
           ...usdcBalanceSwap,
           // Aave’s Base USDC reserve holds transferable USDC for the live simulation.
@@ -124,11 +126,13 @@ describe("Relay", () => {
     )[0];
 
     if (!quote?.success || quote?.provider !== "relay") {
-      throw new Error("Failed to fetch quote");
+      throw new Error("Failed to fetch the Relay quote for simulation", {
+        cause: quote?.success === false ? quote.error : undefined,
+      });
     }
 
     expect(quote.execution).toBe("async");
     expect(quote.simulation).toBeDefined();
     expect(quote.simulation?.success).toBe(true);
-  });
+  }, 30_000);
 });
